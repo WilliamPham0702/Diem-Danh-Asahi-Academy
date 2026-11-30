@@ -284,7 +284,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.11.30-67';
+  const APP_VERSION = '2026.11.30-68';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -1461,6 +1461,126 @@
     if (a.out_of_area === false) return `<span class="badge ok" title="Cách lớp khoảng ${Math.round(a.dist_m || 0)} m">Trong khu vực</span>`;
     return '<span class="badge gray" title="Lớp chưa đặt vị trí">Chưa đối chiếu</span>';
   }
+  // ---- Báo cáo điểm danh dạng hình (để gửi Zalo): vẽ bằng canvas, rộng 1080px
+  function drawAttReport(d, showNames) {
+    const W = 1080, PAD = 60, NAVY = '#002F72', FONT = '"Noto Sans", "Segoe UI", Arial, sans-serif';
+    const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+    const wrap = (c, text, maxW) => { const out = []; let line = ''; String(text || '').split(/\s+/).forEach((w) => { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; };
+    function paint(c, H) {
+      let y = 0;
+      c.fillStyle = '#EEF2FA'; c.fillRect(0, 0, W, H);
+      // đầu trang
+      c.fillStyle = NAVY; c.fillRect(0, 0, W, 190);
+      if (d.logo) c.drawImage(d.logo, PAD - 6, 30, 130, 130);
+      c.fillStyle = '#fff'; c.textBaseline = 'alphabetic';
+      c.font = `700 42px ${FONT}`; c.fillText('ASAHI ACADEMY', PAD + 140, 92);
+      c.font = `400 28px ${FONT}`; c.fillStyle = '#BFD0F0'; c.fillText('Training Delivery', PAD + 140, 134);
+      y = 190;
+      // thẻ chính
+      const top = y + 30; y = top + 50;
+      c.fillStyle = '#E4002B'; c.font = `700 26px ${FONT}`; c.fillText('BÁO CÁO ĐIỂM DANH', PAD + 40, y);
+      y += 62; c.fillStyle = NAVY; c.font = `700 50px ${FONT}`;
+      wrap(c, d.className, W - 2 * PAD - 80).forEach((l) => { c.fillText(l, PAD + 40, y); y += 62; });
+      y -= 12; c.fillStyle = '#334'; c.font = `600 32px ${FONT}`;
+      c.fillText(`Buổi ${d.no}${d.shift ? ' · ' + d.shift : ''} · ${d.date}`, PAD + 40, y); y += 46;
+      if (d.content) { c.fillStyle = '#667'; c.font = `400 28px ${FONT}`; wrap(c, d.content, W - 2 * PAD - 80).slice(0, 2).forEach((l) => { c.fillText(l, PAD + 40, y); y += 40; }); }
+      y += 14;
+      // tỉ lệ có mặt
+      const present = d.ontime + d.late, pct = d.total ? Math.round(present * 100 / d.total) : 0;
+      c.fillStyle = NAVY; c.font = `700 120px ${FONT}`; c.fillText(pct + '%', PAD + 40, y + 100);
+      const pw = c.measureText(pct + '%').width;
+      c.fillStyle = '#334'; c.font = `600 34px ${FONT}`; c.fillText('có mặt', PAD + 40 + pw + 24, y + 62);
+      c.fillStyle = '#667'; c.font = `400 30px ${FONT}`; c.fillText(`${present}/${d.total} học viên`, PAD + 40 + pw + 24, y + 104);
+      y += 136;
+      // thanh tỉ lệ
+      const bx = PAD + 40, bw = W - 2 * PAD - 80, bh = 30;
+      c.fillStyle = '#DDE3F0'; rr(c, bx, y, bw, bh, 15); c.fill();
+      c.save(); rr(c, bx, y, bw, bh, 15); c.clip();
+      let sx = bx; [[d.ontime, '#1F9D55'], [d.late, '#F0A202'], [d.absent.length, '#D64550']].forEach(([n, col]) => { const w = d.total ? bw * n / d.total : 0; c.fillStyle = col; c.fillRect(sx, y, w, bh); sx += w; });
+      c.restore(); y += bh + 36;
+      // 4 ô số
+      const tiles = [['Đúng giờ', d.ontime, '#1F9D55'], ['Muộn', d.late, '#F0A202'], [d.pendingLabel, d.absent.length, '#D64550'], ['Tổng', d.total, NAVY]];
+      const tw = (bw - 3 * 16) / 4;
+      tiles.forEach((t, i) => { const tx = bx + i * (tw + 16); c.fillStyle = '#F4F6FB'; rr(c, tx, y, tw, 130, 18); c.fill();
+        c.fillStyle = t[2]; c.font = `700 56px ${FONT}`; c.textAlign = 'center'; c.fillText(String(t[1]), tx + tw / 2, y + 66);
+        c.fillStyle = '#556'; c.font = `500 24px ${FONT}`; c.fillText(t[0], tx + tw / 2, y + 106); c.textAlign = 'left'; });
+      y += 130 + 58;
+      // danh sách tên
+      const block = (title, col, names) => {
+        if (!showNames || !names.length) return;
+        c.fillStyle = col; c.font = `700 30px ${FONT}`; c.fillText(`${title} (${names.length})`, PAD + 40, y); y += 2;
+        const MAX = 16; const shown = names.slice(0, MAX); c.font = `400 28px ${FONT}`; c.fillStyle = '#223';
+        const colW = bw / 2;
+        shown.forEach((n, i) => { const cx = PAD + 40 + (i % 2) * colW; if (i % 2 === 0) y += 42; let t = '• ' + n; while (c.measureText(t).width > colW - 14 && t.length > 4) t = t.slice(0, -2); c.fillText(t === '• ' + n ? t : t + '…', cx, y); });
+        y += 12;
+        if (names.length > MAX) { y += 38; c.fillStyle = '#667'; c.fillText(`… và ${names.length - MAX} học viên khác`, PAD + 40, y); }
+        y += 46;
+      };
+      block(d.pendingTitle, '#D64550', d.absent);
+      block('Đến muộn', '#B97800', d.lateNames);
+      if (d.note) { c.fillStyle = '#667'; c.font = `italic 400 26px ${FONT}`; wrap(c, d.note, bw).forEach((l) => { c.fillText(l, PAD + 40, y); y += 36; }); y += 6; }
+      y += 6;
+      // chân trang
+      const cardBottom = y + 20;
+      return { cardTop: top, cardBottom, end: cardBottom + 110 };
+    }
+    const m = document.createElement('canvas'); m.width = W; m.height = 4000;
+    const mc = m.getContext('2d'); const meas = paint(mc, 4000);
+    const H = meas.end;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    // vẽ nền thẻ trắng trước rồi vẽ nội dung đè lên
+    c.fillStyle = '#EEF2FA'; c.fillRect(0, 0, W, H);
+    c.fillStyle = NAVY; c.fillRect(0, 0, W, 190);
+    c.fillStyle = '#fff'; rr(c, PAD, meas.cardTop, W - 2 * PAD, meas.cardBottom - meas.cardTop, 28); c.fill();
+    const orig = c.fillRect.bind(c); let first = 0;
+    // bỏ lần tô nền toàn trang trong paint (đã vẽ ở trên)
+    c.fillRect = (x, yy, w, h) => { if (w === W && h === H) return; orig(x, yy, w, h); };
+    paint(c, H);
+    c.fillRect = orig;
+    c.fillStyle = '#667'; c.font = `400 24px ${FONT}`; c.textAlign = 'center';
+    c.fillText(`Cập nhật ${d.updated}`, W / 2, meas.cardBottom + 50);
+    c.fillText('Asahi Academy · Training Delivery', W / 2, meas.cardBottom + 86);
+    return cv;
+  }
+
+  async function openAttReport({ cls, sess, rows, stat, att }) {
+    const nm = (x) => (x.r.students && x.r.students.full_name) || x.r.student_code;
+    const done = !!(sess.closed || cls.ended_at);
+    const d = {
+      className: cls.name, no: sess.session_no, shift: sess.shift ? SHIFT_LABEL[sess.shift] : '', date: fmtDate(sess.session_date), content: sess.content || '',
+      ontime: rows.filter((x) => !x.off && (x.st === 'Đúng giờ' || x.st.startsWith('Có mặt'))).length,
+      late: rows.filter((x) => !x.off && x.st === 'Muộn').length,
+      total: rows.filter((x) => !x.off).length,
+      absent: rows.filter((x) => !x.off && x.st === 'Vắng').map(nm),
+      lateNames: rows.filter((x) => !x.off && x.st === 'Muộn').map(nm),
+      pendingLabel: done ? 'Vắng' : 'Chưa đến', pendingTitle: done ? 'Vắng mặt' : 'Chưa điểm danh',
+      note: sess.opened_at ? '' : 'Buổi học chưa mở điểm danh.',
+      updated: new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) + ' ' + fmtDate(new Date().toISOString().slice(0, 10)),
+    };
+    const logo = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = 'icons/icon-192.png'; });
+    d.logo = logo;
+    try { await Promise.all(['400 28px "Noto Sans"', '600 28px "Noto Sans"', '700 28px "Noto Sans"', 'italic 400 28px "Noto Sans"'].map((f) => document.fonts.load(f, 'ÀỆ'))); } catch (_) { /* dùng font dự phòng */ }
+    modal(`<h3 style="text-align:center">Báo cáo điểm danh</h3>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="rn" checked style="width:auto"> Hiện tên học viên vắng / đến muộn</label>
+      <div id="rimg" style="margin-top:8px;text-align:center"></div>
+      <div class="row" style="margin-top:10px;justify-content:center"><button class="btn pink" id="rsh">Chia sẻ / Gửi Zalo</button><button class="btn ghost" id="rdl">Lưu hình</button><button class="btn ghost" id="rcx">Đóng</button></div>
+      <div class="small muted" style="margin-top:6px;text-align:center">Trên điện thoại: bấm Chia sẻ rồi chọn Zalo. Hoặc bấm Lưu hình rồi gửi từ thư viện ảnh.</div>`, (m, close) => {
+      let blob = null;
+      const draw = () => { const cv = drawAttReport(d, $('#rn', m).checked);
+        cv.toBlob((b) => { blob = b; $('#rimg', m).innerHTML = `<img alt="Báo cáo điểm danh" style="max-width:100%;border-radius:8px;border:1px solid #dde3f0" src="${URL.createObjectURL(b)}">`; }, 'image/png'); };
+      draw(); $('#rn', m).onchange = draw; $('#rcx', m).onclick = close;
+      const fname = `diem-danh_${String(cls.name).replace(/[^\w-]+/g, '_')}_buoi${sess.session_no}.png`;
+      $('#rdl', m).onclick = () => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
+      $('#rsh', m).onclick = async () => {
+        if (!blob) return;
+        const file = new File([blob], fname, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Báo cáo điểm danh ' + cls.name }); } catch (_) { /* người dùng huỷ */ } }
+        else { $('#rdl', m).click(); toast('Thiết bị không hỗ trợ chia sẻ trực tiếp, đã lưu hình để bạn gửi Zalo', 'ok'); }
+      };
+    });
+  }
+
   async function viewSession(el, id) {
     const sess = await q(db.from('class_sessions').select('*, classes(id, name, ended_at)').eq('id', id).single());
     const cls = sess.classes;
@@ -1490,7 +1610,7 @@
         <div class="stat" style="margin-top:12px">
           <div class="chip"><b>${stat['Đúng giờ']}</b>Đúng giờ</div><div class="chip"><b>${stat['Muộn']}</b>Muộn</div>
           <div class="chip"><b>${stat['Vắng']}</b>Vắng</div><div class="chip"><b>${rows.filter((x) => !x.off).length}</b>Tổng</div><div class="chip"><b>${att.filter((x) => x.out_of_area === true).length}</b>Ngoài khu vực</div></div></div>
-      <div class="card"><h3>Điểm danh buổi này</h3>
+      <div class="card"><div class="row between"><h3 style="margin:0">Điểm danh buổi này</h3><button class="btn pink sm" id="rep">📊 Báo cáo</button></div>
         <div class="small muted">${ended ? 'Lớp đã kết thúc nên không sửa được điểm danh.' : 'Bấm <b>Điểm danh tay</b> để ghi có mặt, hoặc <b>Hủy điểm danh</b> để xóa điểm danh của học viên. Chỉ áp dụng cho buổi này.'}</div>
         <input id="fs" placeholder="Tìm theo mã, tên..." style="margin-top:10px">
         <div class="seg" id="fseg"><button data-f="all" class="on">Tất cả (${rows.length})</button><button data-f="no">Chưa điểm danh (${rows.filter((x) => !x.a && !x.off).length})</button><button data-f="yes">Đã điểm danh (${rows.filter((x) => x.a).length})</button></div>
@@ -1507,6 +1627,7 @@
       $$('#pl .pi', el).forEach((d) => { d.classList.toggle('hide', !((!k || d.dataset.k.includes(k)) && (flt === 'all' || (d.dataset.off !== '1' && (flt === 'yes') === (d.dataset.has === '1'))))); }); };
     $('#fs', el).oninput = applyF;
     $$('#fseg button', el).forEach((b) => { b.onclick = () => { flt = b.dataset.f; $$('#fseg button', el).forEach((x) => x.classList.toggle('on', x === b)); applyF(); }; });
+    $('#rep', el).onclick = () => openAttReport({ cls, sess, rows, stat, att });
     bindResetQR(el);
     $$('[data-manual]', el).forEach((b) => { b.onclick = () => busy(b, async () => {
       await q(db.from('attendance').insert({ session_id: id, student_code: b.dataset.manual, student_name: b.dataset.name, source: 'manual' }));
