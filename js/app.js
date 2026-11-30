@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.11.30-72';
+  const APP_VERSION = '2026.11.30-73';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -1710,7 +1710,7 @@
     $('#musicStop').onclick = () => { $('#musicFrame').innerHTML = ''; };
 
     let stopped = false;
-    let reopened = false;
+    let reopened = true; // mở QR trong giờ của buổi là hiện luôn; học viên quét sau hạn thì tự tính là điểm danh muộn
     const timers = [];
     let explicitClosed = false;
     addCleanup(() => {
@@ -1748,7 +1748,7 @@
         timers.forEach(clearInterval); timers.length = 0;
         const box = $('.qr-box'); if (box) box.style.opacity = '.15';
         $('#hint').style.color = '#ffd27a';
-        $('#hint').innerHTML = '<b>Hết giờ điểm danh.</b> Học viên quét sau giờ này sẽ tính là điểm danh muộn.<br><button class="btn sm" id="reopen" style="margin-top:8px">Mở lại mã QR</button>';
+        $('#hint').innerHTML = '<b>Hết giờ điểm danh.</b> Học viên quét sau giờ này sẽ tính là điểm danh muộn.<br><button class="btn sm pink" id="reopen" style="margin-top:8px">Mở lại mã QR</button>';
         $('#reopen').onclick = () => { reopened = true; if (box) box.style.opacity = ''; $('#hint').style.color = ''; $('#hint').textContent = 'Đang mở lại mã QR…'; timers.forEach(clearInterval); timers.length = 0; loadToken().then(() => { if (!stopped && /Đang mở lại/.test($('#hint').textContent)) $('#hint').textContent = 'Mã tự đổi mỗi 10 giây (điểm danh muộn)'; }); timers.push(setInterval(loadToken, 10000)); timers.push(setInterval(loadCount, 4000)); };
         return;
       }
