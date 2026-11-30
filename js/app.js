@@ -159,6 +159,8 @@
   // Học viên được nâng lên trợ giảng: có thêm tab Lịch dạy
   function tabsOf() {
     const t = TABS[me.role];
+    // Admin/Giảng viên có mã nhân viên: thêm tab đi học (điểm danh như học viên)
+    if (me.role !== 'student' && me.student_code) return t.slice(0, -1).concat([['home', 'Lớp tôi học'], ['scan', 'Điểm danh'], ['history', 'Lịch sử']], t.slice(-1));
     return me.role === 'student' && me.is_ta ? t.slice(0, 3).concat([['schedule', 'Lịch dạy']], t.slice(3)) : t;
   }
   const SUBROUTES = { class: 'classes', session: 'classes' };
@@ -203,7 +205,7 @@
     }
     if (me.must_change_password && !skipPw) { viewForceChange(); return; }
     if (!location.hash || location.hash === '#') nav(tabsOf()[0][0]); else render();
-    if (me.role === 'student') checkReminder();
+    if (me.student_code) checkReminder();
   }
 
   // ---------------------------------------------------------------- thương hiệu (logo lấy từ asahilife.com)
@@ -282,7 +284,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.11.28-65';
+  const APP_VERSION = '2026.11.30-66';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -533,7 +535,7 @@
   }
   // ================================================================ HỌC VIÊN: nhắc điểm danh
   async function checkReminder() {
-    if (!me || me.role !== 'student' || Date.now() - reminderAt < 5 * 60 * 1000) return;
+    if (!me || !me.student_code || Date.now() - reminderAt < 5 * 60 * 1000) return;
     try {
       const { data } = await db.rpc('my_open_sessions');
       if (!data || !data.length) return;
@@ -548,7 +550,7 @@
       });
     } catch (e) { console.error(e); }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && me && me.role === 'student') checkReminder(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && me && me.student_code) checkReminder(); });
 
   // ================================================================ HỌC VIÊN: trang chủ
   const WISHES = {
@@ -733,6 +735,7 @@
     el.innerHTML = '<div class="card"><h2>Lịch sử điểm danh</h2><div id="t" class="muted">Đang tải...</div></div>';
     const rows = await q(db.from('attendance')
       .select('checked_at, source, class_sessions(session_no, content, classes(name))')
+      .eq('student_code', me.student_code || '')
       .order('checked_at', { ascending: false }).limit(200));
     $('#t').outerHTML = rows.length ? `<div class="tbl-wrap"><table>
       <tr><th>Thời gian</th><th>Lớp</th><th>Buổi</th><th>Nội dung</th></tr>
@@ -1552,8 +1555,29 @@
         <div class="bar"><i id="bar"></i></div>
         <div class="muted small" style="color:#cfd6ee" id="hint">Mã tự đổi mỗi 10 giây</div>
         <div class="qr-stats"><div><b id="cnt">0</b> / ${total}<br><span class="small">đã điểm danh</span></div></div>
+        <div class="qr-music" style="width:100%;max-width:420px;margin-top:6px">
+          <button class="btn sm ghost" id="musicBtn" type="button">🎵 Nhạc SoundCloud</button>
+          <div id="musicBox" style="display:none;margin-top:8px;text-align:left">
+            <input id="musicUrl" placeholder="Dán link bài hát / playlist trên soundcloud.com" autocomplete="off" style="width:100%">
+            <div class="row" style="margin-top:6px"><button class="btn sm pink" id="musicPlay" type="button">Phát</button>
+              <button class="btn sm ghost" id="musicStop" type="button">Dừng</button>
+              <a class="btn sm ghost" href="https://soundcloud.com/" target="_blank" rel="noopener">Mở soundcloud.com</a></div>
+            <div id="musicFrame" style="margin-top:8px"></div></div></div>
         <div class="qr-list" id="list"></div>
       </div>`;
+    // Nhạc: nhúng trình phát SoundCloud (bài công khai, không cần đăng nhập); phát sau khi bấm nút nên trình duyệt cho phép
+    const MUSIC_KEY = 'sc_music_url';
+    try { $('#musicUrl').value = localStorage.getItem(MUSIC_KEY) || ''; } catch (_) { /* bỏ qua */ }
+    $('#musicBtn').onclick = () => { const b = $('#musicBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+    $('#musicPlay').onclick = () => {
+      const u = $('#musicUrl').value.trim();
+      let ok = false; try { const h = new URL(u); ok = h.protocol === 'https:' && (h.hostname === 'soundcloud.com' || h.hostname === 'www.soundcloud.com') && h.pathname.length > 1; } catch (_) { /* sai link */ }
+      if (!ok) { toast('Hãy dán link dạng https://soundcloud.com/... của một bài hát hoặc playlist công khai', 'err'); return; }
+      try { localStorage.setItem(MUSIC_KEY, u); } catch (_) { /* bỏ qua */ }
+      $('#musicFrame').innerHTML = `<iframe title="SoundCloud" width="100%" height="166" allow="autoplay" style="border:0;border-radius:8px"
+        src="https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&auto_play=true&hide_related=true&show_comments=false&show_teaser=false"></iframe>`;
+    };
+    $('#musicStop').onclick = () => { $('#musicFrame').innerHTML = ''; };
 
     let stopped = false;
     let reopened = false;
@@ -1744,7 +1768,23 @@
       $$('[data-reset]', el).forEach((b) => { b.onclick = () => busy(b, async () => {
         await q(db.rpc('reset_device', { p_student_code: b.dataset.reset })); toast('Đã đặt lại thiết bị', 'ok'); render(); }); });
       $$('[data-resetpw]', el).forEach((b) => { b.onclick = () => resetPassword(b, b.dataset.resetpw); });
-      $$('[data-deluser]', el).forEach((b) => { b.onclick = () => {
+      $$('[data-editstaff]', el).forEach((b) => { b.onclick = () => {
+      const a = allowed.find((x) => x.email === b.dataset.editstaff); if (!a) return;
+      const isMe = me.email && a.email.toLowerCase() === me.email.toLowerCase();
+      modal(`<h3>Sửa thông tin nhân sự</h3><p class="small muted" style="word-break:break-all">${esc(a.email)}</p>
+        <label>Họ tên</label><input id="en" value="${esc(a.full_name)}">
+        <label>Quyền</label><select id="er" ${isMe ? 'disabled' : ''}><option value="teacher"${a.role === 'teacher' ? ' selected' : ''}>Giảng viên</option><option value="admin"${a.role === 'admin' ? ' selected' : ''}>Admin</option></select>
+        <label>Mã nhân viên</label><input id="ec" value="${esc(a.staff_code || '')}" autocomplete="off">
+        <div class="small muted">Có mã nhân viên thì người này được add vào lớp như học viên và quét QR điểm danh bằng chính tài khoản đang đăng nhập (sẽ có thêm các tab Lớp tôi học, Điểm danh, Lịch sử).</div>
+        <div class="row" style="margin-top:12px"><button class="btn pink" id="eok">Lưu</button><button class="btn ghost" id="ecx">Hủy</button></div>`, (m, close) => {
+        $('#ecx', m).onclick = close;
+        $('#eok', m).onclick = () => busy($('#eok', m), async () => {
+          const { error } = await db.rpc('admin_update_staff', { p_email: a.email, p_name: $('#en', m).value.trim(), p_role: $('#er', m).value, p_code: $('#ec', m).value.trim() });
+          if (error) { toast({ CODE_TAKEN: 'Mã nhân viên này đã gán cho người khác', CODE_IS_STUDENT: 'Mã này đang là tài khoản học viên', NAME_REQUIRED: 'Cần nhập họ tên', CANNOT_DEMOTE_SELF: 'Không tự hạ quyền của mình được' }[String(error.message || '').replace(/^.*?(CODE_TAKEN|CODE_IS_STUDENT|NAME_REQUIRED|CANNOT_DEMOTE_SELF).*$/s, '$1')] || errMsg(error), 'err'); return; }
+          close(); toast('Đã lưu', 'ok'); if (isMe) location.reload(); else render();
+        });
+      }); }; });
+    $$('[data-deluser]', el).forEach((b) => { b.onclick = () => {
         if (!guardDelete('Xóa tài khoản đăng nhập của học viên này? (Thông tin trong danh sách vẫn giữ)', false)) return;
         busy(b, async () => { await q(db.rpc('admin_delete_user', { p_user: b.dataset.deluser })); toast('Đã xóa tài khoản', 'ok'); render(); }); }; });
       $$('[data-delstu]', el).forEach((b) => { b.onclick = () => {
@@ -2249,21 +2289,24 @@
       <form id="sf" class="cform"><div class="f-full"><label>Email</label><input id="se" type="email" required></div>
         <div><label>Họ tên</label><input id="sn" required></div>
         <div><label>Quyền</label><select id="sr"><option value="teacher">Giảng viên</option><option value="admin">Admin</option></select></div>
+        <div class="f-full"><label>Mã nhân viên <span class="muted small">(nhập để họ đi học và điểm danh như học viên, có thể để trống)</span></label><input id="sc" autocomplete="off"></div>
         <div class="f-full"><button class="btn pink">Thêm vào danh sách</button></div></form></div>
       <div class="card"><div id="t">Đang tải...</div></div><div id="tamgr"></div>`;
     viewTAs($('#tamgr')).catch((e) => toast(errMsg(e), 'bad'));
     const allowed = await q(db.from('allowed_staff').select('*').order('email'));
-    const profs = await q(db.from('profiles').select('id, email, role').in('role', ['admin', 'teacher']));
+    const profs = await q(db.from('profiles').select('id, email, role, student_code').in('role', ['admin', 'teacher']));
     const pmap = {}; profs.forEach((p) => { pmap[p.email.toLowerCase()] = p; });
     $('#t').innerHTML = `<div class="plist" style="margin-top:0">${allowed.map((a) => { const p = pmap[a.email.toLowerCase()]; return `<div class="pi"><div class="pi-main"><b>${esc(a.full_name)}</b> <span class="badge">${ROLE_LABEL[a.role]}</span>
         <div class="small muted" style="word-break:break-all">${esc(a.email)}</div>
-        <div class="pi-st">Mã mời: <code>${esc(a.invite_code)}</code> ${p ? '<span class="badge ok">Đã đăng ký</span>' : '<span class="badge gray">Chưa đăng ký</span>'}</div></div>
-        <div class="pi-act">${p && p.id !== me.id ? `<button class="btn sm danger" data-deluser="${p.id}">Xóa tài khoản</button>` : ''}
+        <div class="pi-st">Mã NV: ${a.staff_code ? '<b>' + esc(a.staff_code) + '</b>' : '<span class="muted">chưa có</span>'} · Mã mời: <code>${esc(a.invite_code)}</code> ${p ? '<span class="badge ok">Đã đăng ký</span>' : '<span class="badge gray">Chưa đăng ký</span>'}</div></div>
+        <div class="pi-act"><button class="btn sm ghost" data-editstaff="${esc(a.email)}">Sửa</button>${p && p.id !== me.id ? `<button class="btn sm danger" data-deluser="${p.id}">Xóa tài khoản</button>` : ''}
           ${p ? '' : `<button class="btn sm danger" data-delmail="${esc(a.email)}">Xóa</button>`}</div></div>`; }).join('')}</div>`;
     $('#sf').onsubmit = (e) => {
       e.preventDefault();
       busy($('#sf button'), async () => {
-        await q(db.from('allowed_staff').insert({ email: $('#se').value.trim().toLowerCase(), full_name: $('#sn').value.trim(), role: $('#sr').value }));
+        const sc = $('#sc').value.trim(); const email = $('#se').value.trim().toLowerCase();
+        await q(db.from('allowed_staff').insert({ email, full_name: $('#sn').value.trim(), role: $('#sr').value }));
+        if (sc) await q(db.rpc('admin_update_staff', { p_email: email, p_name: $('#sn').value.trim(), p_role: $('#sr').value, p_code: sc }));
         toast('Đã thêm', 'ok'); render();
       });
     };

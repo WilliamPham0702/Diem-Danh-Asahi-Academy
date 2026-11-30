@@ -1290,3 +1290,11 @@ end $$;
 
 -- check_in: điều kiện module dùng in_scope(cs.class_id, cs.node_ids, cs.mof_result, sess.node_id) -> status 'not_in_module'
 -- my_absences: WHERE dùng public.in_scope(cs.class_id, cs.node_ids, cs.mof_result, s.node_id) (xem hàm đang chạy trên DB)
+
+-- ===== v66: Mã nhân viên cho Admin/Giảng viên (đi học, điểm danh như học viên) =====
+alter table public.allowed_staff add column if not exists staff_code text;
+create unique index if not exists allowed_staff_code_uq on public.allowed_staff (staff_code) where staff_code is not null;
+-- handle_new_user: nhân sự có staff_code thì tạo dòng students và gán profiles.student_code khi đăng ký
+-- admin_update_staff(p_email, p_name, p_role, p_code): admin sửa họ tên/quyền/mã nhân viên (kiểm tra trùng mã, không tự hạ quyền)
+-- check_in: điều kiện chỉ còn "profiles.student_code is not null" (không còn bắt role = student); my_absences tương tự
+-- (định nghĩa đầy đủ xem các hàm đang chạy trên DB, migration staff_codes_v66)
