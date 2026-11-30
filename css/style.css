@@ -616,7 +616,9 @@ main > p:first-child > a[href^="#/"] { display: inline-block; background: #fff; 
   .card h2 { font-size: 18px; }
   .learnlinks a { color: var(--navy); }
   /* Lịch dạy: lịch gọn bên trái, buổi trong ngày bên phải */
-  main[data-route="schedule"]:not(:has(#schedhost)), #schedhost { display: block; }
+  main[data-route="schedule"]:not(:has(#schedhost)), #schedhost { display: flex; flex-direction: column; }
+  main[data-route="schedule"] .card:first-child { order: 2; }
+  main[data-route="schedule"] .card:nth-child(2) { order: 1; }
   main[data-route="schedule"] .card { margin-bottom: 16px; }
   .cal-cell { min-height: 46px; padding: 4px 2px; }
   /* Tài khoản: hai thẻ cạnh nhau */
@@ -626,5 +628,6 @@ main > p:first-child > a[href^="#/"] { display: inline-block; background: #fff; 
   .tbl-wrap table { background: #fff; }
 }
 @media (min-width: 1024px) {
-  main[data-route="schedule"] .cal-card, main[data-route="schedule"] #schedhost > .card:first-child, main[data-route="schedule"] > .card:first-child { max-width: 760px; }
+  main[data-route="schedule"] #schedhost > .card:first-child, main[data-route="schedule"] > .card:first-child { max-width: none; }
 }
+@media (min-width: 1024px) { main[data-route="schedule"] .card, #schedhost, #learnhost { width: 100%; max-width: none !important; box-sizing: border-box; } }
