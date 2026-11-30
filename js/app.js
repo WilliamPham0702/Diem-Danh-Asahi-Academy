@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.11.30-69';
+  const APP_VERSION = '2026.11.30-70';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -488,6 +488,7 @@
       ${footerHtml()}`;
     $('#logout').onclick = () => db.auth.signOut();
     const el = $('#main');
+    el.dataset.route = route;
     const views = {
       home: viewHome, scan: viewScan, history: viewHistory, account: viewAccount,
       classes: viewClasses, schedule: viewSchedule, class: viewClass, session: viewSession,

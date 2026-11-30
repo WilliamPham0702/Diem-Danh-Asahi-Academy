@@ -544,3 +544,32 @@ table.ced td.ct, table.ced td:nth-child(7) { min-width: 220px; }
 .stab td.cd { white-space: nowrap; font-weight: 600; color: var(--navy, #002f72); }
 .stab .s-bc { min-width: 190px; } .stab .s-bc .s-ct { white-space: normal; }
 .stab .s-act { white-space: nowrap; }
+
+/* ===== v70: giao diện laptop / màn hình rộng ===== */
+main > p:first-child > a[href^="#/"] { display: inline-block; background: #fff; color: var(--navy); padding: 5px 14px; border-radius: 99px; text-decoration: none; font-weight: 600; font-size: 13px; box-shadow: 0 1px 4px rgba(0,35,100,.15); }
+@media (min-width: 1024px) {
+  :root { --wrap: 1280px; --wpad: max(16px, calc((100vw - 1280px) / 2 + 16px)); }
+  .topbar { padding-left: var(--wpad); padding-right: var(--wpad); }
+  .tabs { padding-left: calc(var(--wpad) - 6px); padding-right: var(--wpad); }
+  main { max-width: 1280px; padding: 20px 16px 28px; }
+  .phero-in, .foot-in { max-width: 1280px; }
+  .phero-in { min-height: 130px !important; padding-top: 24px; padding-bottom: 24px; }
+  .phero h1 { font-size: 34px; }
+  .who .name { max-width: 260px; }
+  .tabs a { padding: 12px 18px; }
+  .btnrow .btn { flex: 0 0 auto; padding: 9px 20px; }
+  .modal-box { max-width: 640px; }
+  /* trang Lịch dạy: lịch bên trái, danh sách buổi trong ngày bên phải */
+  main[data-route="schedule"]:not(:has(#schedhost)), #schedhost { display: grid; grid-template-columns: minmax(380px, 480px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  main[data-route="schedule"] .card { margin-bottom: 0; }
+  .sch-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; }
+  .sch-item .btnrow { margin-top: 0; }
+  /* danh sách người: 2 cột (3 cột khi rộng) */
+  .plist:has(> .pi) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* cảnh báo vắng: chia cột */
+  .warnbox details > .small { column-count: 3; column-gap: 24px; }
+  .rep { max-width: 980px; margin-left: auto; margin-right: auto; }
+}
+@media (min-width: 1500px) {
+  .plist:has(> .pi) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
