@@ -159,8 +159,6 @@
   // Học viên được nâng lên trợ giảng: có thêm tab Lịch dạy
   function tabsOf() {
     const t = TABS[me.role];
-    // Admin/Giảng viên có mã nhân viên: thêm tab đi học (điểm danh như học viên)
-    if (me.role !== 'student' && me.student_code) return t.slice(0, -1).concat([['home', 'Lớp tôi học'], ['scan', 'Điểm danh'], ['history', 'Lịch sử']], t.slice(-1));
     return me.role === 'student' && me.is_ta ? t.slice(0, 3).concat([['schedule', 'Lịch dạy']], t.slice(3)) : t;
   }
   const SUBROUTES = { class: 'classes', session: 'classes' };
@@ -284,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.11.30-68';
+  const APP_VERSION = '2026.11.30-69';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -467,7 +465,7 @@
     const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
     let route = parts[0] || tabsOf()[0][0];
     const param = parts[1];
-    const allowed = tabsOf().map((t) => t[0]).concat(me.role === 'student' ? (me.is_ta ? ['qr'] : []) : ['class', 'session', 'qr']);
+    const allowed = tabsOf().map((t) => t[0]).concat(me.role === 'student' ? (me.is_ta ? ['qr'] : []) : ['class', 'session', 'qr'].concat(me.student_code ? ['home', 'scan', 'history'] : []));
     if (!allowed.includes(route)) { nav(tabsOf()[0][0]); return; }
 
     if (route === 'qr') {
@@ -495,7 +493,17 @@
       classes: viewClasses, schedule: viewSchedule, class: viewClass, session: viewSession,
       roster: viewRoster, reports: viewReports, types: viewTypes, staff: viewStaff,
     };
-    Promise.resolve(views[route](el, param)).catch((e) => {
+    // Admin/Giảng viên có mã nhân viên: điểm danh đi học nằm chung trang Lịch dạy
+    let run;
+    if (me.role !== 'student' && me.student_code && route === 'schedule') {
+      el.innerHTML = '<div id="learnhost"></div><div id="schedhost"></div>';
+      const lh = $('#learnhost', el);
+      run = Promise.resolve(viewScan(lh)).then(() => {
+        lh.insertAdjacentHTML('beforeend', '<div class="center small" style="margin:-4px 0 12px"><a href="#/home">Lớp tôi học</a> &nbsp;·&nbsp; <a href="#/history">Lịch sử điểm danh của tôi</a></div>');
+        return viewSchedule($('#schedhost', el));
+      });
+    } else run = views[route](el, param);
+    Promise.resolve(run).catch((e) => {
       console.error(e);
       el.innerHTML = `<div class="card"><p class="form-msg err">${esc(errMsg(e))}</p></div>`;
     });
