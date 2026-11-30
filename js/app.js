@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.11.30-70';
+  const APP_VERSION = '2026.11.30-71';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -500,7 +500,7 @@
       el.innerHTML = '<div id="learnhost"></div><div id="schedhost"></div>';
       const lh = $('#learnhost', el);
       run = Promise.resolve(viewScan(lh)).then(() => {
-        lh.insertAdjacentHTML('beforeend', '<div class="center small" style="margin:-4px 0 12px"><a href="#/home">Lớp tôi học</a> &nbsp;·&nbsp; <a href="#/history">Lịch sử điểm danh của tôi</a></div>');
+        lh.insertAdjacentHTML('beforeend', '<div class="center small learnlinks"><a href="#/home">Lớp tôi học</a> &nbsp;·&nbsp; <a href="#/history">Lịch sử điểm danh của tôi</a></div>');
         return viewSchedule($('#schedhost', el));
       });
     } else run = views[route](el, param);

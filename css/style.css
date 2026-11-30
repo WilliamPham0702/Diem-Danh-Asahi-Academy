@@ -573,3 +573,6 @@ main > p:first-child > a[href^="#/"] { display: inline-block; background: #fff; 
 @media (min-width: 1500px) {
   .plist:has(> .pi) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+.learnlinks{margin:10px 0 16px;text-align:center}
+.learnlinks a{color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:3px}
