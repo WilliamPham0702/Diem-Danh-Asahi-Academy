@@ -1304,3 +1304,6 @@ create unique index if not exists allowed_staff_code_uq on public.allowed_staff 
 -- admin_create_staff(p_email,p_name,p_role,p_code,p_password): admin tạo auth.users + identities + profile (mật khẩu >= 8 ký tự)
 -- admin_set_staff_password(p_email,p_password): admin đặt lại mật khẩu cho Admin/Giảng viên
 -- (định nghĩa đầy đủ: migration v77_admin_create_staff)
+
+-- v78: giảng viên thêm buổi vào lớp đã tạo: add_class_session(p_class,p_content,p_date,p_shift,p_counts)
+-- (định nghĩa đầy đủ: migration v78_add_class_session)

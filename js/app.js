@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.12.01-77';
+  const APP_VERSION = '2026.12.01-78';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -1228,7 +1228,7 @@
       ${over.length || full.length ? `<div class="card warnbox ${over.length ? 'w-over' : 'w-full'}">
         <details${over.length ? ' open' : ''}><summary><b>⚠ Cảnh báo vắng:</b> ${over.length ? `<span class="badge bad">${over.length} vượt</span> ` : ''}${full.length ? `<span class="badge warn">${full.length} hết lượt</span>` : ''}</summary>
         <div class="small" style="margin-top:6px">${over.map((r) => `<a href="#" data-goto="${esc(r.student_code)}"><b>${esc(r.students?.full_name || r.student_code)}</b></a> · vượt ${modTxt(r, 2)}`).concat(full.map((r) => `<a href="#" data-goto="${esc(r.student_code)}">${esc(r.students?.full_name || r.student_code)}</a> · hết lượt ${modTxt(r, 1)}`)).join('<br>')}</div></details></div>` : ''}
-      <div class="card"><h3>Các buổi học</h3>
+      <div class="card"><div class="row between"><h3 style="margin:0">Các buổi học</h3>${ended ? '' : '<button class="btn pink sm" id="addsess" type="button">+ Thêm buổi</button>'}</div>
         <div class="small muted">Chọn ngày, ca, giảng viên, trợ giảng ngay trên bảng. Muốn điểm danh tay hoặc hủy điểm danh: bấm <b>Chi tiết</b>. Ca chỉ đổi được khi buổi chưa mở QR.</div>
         <div class="tbl-wrap"><table class="ctab stab">
           <thead><tr><th>STT</th><th>Nội dung</th><th>Mã khoá</th><th>Ngày</th><th>Ca</th><th>GV</th><th>TG</th><th>Trạng thái</th><th>Có mặt</th><th></th></tr></thead>
@@ -1261,6 +1261,33 @@
               <button class="btn sm danger" data-rm="${esc(r.student_code)}">Xóa</button></div></div>`; }).join('')}
         </div></div>`;
 
+    if ($('#addsess', el)) $('#addsess', el).onclick = async () => {
+      let tpl = [];
+      try {
+        const cts = await q(db.from('class_types').select('id, name').order('name'));
+        const cs = await q(db.from('class_type_sessions').select('class_type_id, session_no, content, shift, counts_absent').order('session_no'));
+        tpl = cs.map((x) => ({ ...x, course: (cts.find((c) => c.id === x.class_type_id) || {}).name || '' }));
+      } catch (e) { tpl = []; }
+      const courses = [...new Set(tpl.map((x) => x.course))].sort();
+      modal(`<h3>Thêm buổi học</h3>
+        <label>Lấy từ mã có sẵn <span class="muted small">(không bắt buộc)</span></label>
+        <select id="asx"><option value="">(Tự nhập nội dung)</option>${courses.map((c) => `<optgroup label="${esc(c)}">${tpl.map((x, i) => x.course === c ? `<option value="${i}">Buổi ${x.session_no}: ${esc(x.content)}</option>` : '').join('')}</optgroup>`).join('')}</select>
+        <label>Nội dung buổi</label><input id="asc" autocomplete="off">
+        <div class="grid2"><div><label>Ngày</label><input id="asd" type="date"></div>
+          <div><label>Ca</label><select id="ass"><option value="">Chọn ca</option>${Object.keys(SHIFT_LABEL).map((k) => `<option value="${k}">${SHIFT_LABEL[k]}</option>`).join('')}</select></div></div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-top:8px"><input type="checkbox" id="asa" style="width:auto" checked> Tính vào số buổi được vắng</label>
+        <div class="small muted">Buổi thêm vào cuối danh sách, áp dụng cho tất cả học viên trong lớp.</div>
+        <div class="row" style="margin-top:12px"><button class="btn pink" id="asok">Thêm buổi</button><button class="btn ghost" id="ascx">Hủy</button></div>`, (m, close) => {
+        $('#ascx', m).onclick = close;
+        $('#asx', m).onchange = () => { const t = tpl[$('#asx', m).value]; if (!t) return; $('#asc', m).value = t.content || ''; if (t.shift) $('#ass', m).value = t.shift; $('#asa', m).checked = t.counts_absent !== false; };
+        $('#asok', m).onclick = () => busy($('#asok', m), async () => {
+          const content = $('#asc', m).value.trim();
+          if (!content) { toast('Cần nhập nội dung buổi', 'err'); return; }
+          await q(db.rpc('add_class_session', { p_class: id, p_content: content, p_date: $('#asd', m).value || null, p_shift: $('#ass', m).value || null, p_counts: $('#asa', m).checked }));
+          close(); toast('Đã thêm buổi', 'ok'); render();
+        });
+      });
+    };
     $$('[data-goto]', el).forEach((a) => { a.onclick = (e) => { e.preventDefault(); const k = a.dataset.goto; const row = $$('.trow', el).find((d) => d.textContent.includes(k)); if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1800); } }; });
     $$('[data-mof]', el).forEach((sel) => { sel.onchange = () => busy(sel, async () => {
       await q(db.rpc('set_mof_results', { p_class: id, p_results: { [sel.dataset.mof]: sel.value } })); toast('Đã lưu kết quả MOF', 'ok'); render(); }); });
