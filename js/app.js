@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.12.01-78';
+  const APP_VERSION = '2026.12.01-79';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -2342,7 +2342,7 @@
   function courseEditor(box, t, tn, done) {
     const isNew = !t;
     const byId = (id) => tn.find((n) => n.id === id);
-    let rows; const mx = {};
+    let rows; const mx = {}; const removed = [];
     if (isNew) rows = [{ c2: 'M1', c3: '', day: 1, shift: 'sang', counts: true, content: '' }, { c2: 'M1', c3: '', day: 1, shift: 'chieu', counts: true, content: '' }];
     else {
       tn.filter((n) => !n.parent_id).forEach((n) => { mx[n.code.toUpperCase()] = n.max_absent; });
@@ -2352,21 +2352,21 @@
       });
     }
     box.innerHTML = `<h3>${isNew ? 'Tạo khoá học mới' : 'Sửa khoá ' + esc(t.name)}</h3>
-      ${isNew ? '' : '<p class="small muted">Chỉ áp dụng cho lớp tạo sau này. Buổi đã có không xoá được; muốn thêm buổi hoặc module thì bấm "+ Thêm buổi".</p>'}
-      <div class="cform"><div><label>Mã khoá học (cấp 1)</label><input id="ce-name" placeholder="VD: LPFC-F" value="${isNew ? '' : esc(t.name)}"${isNew ? '' : ' disabled'}></div>
+      ${isNew ? '' : '<p class="small muted">Sửa được mã, mô tả, từng buổi, thêm hoặc xóa buổi. Chỉ áp dụng cho lớp tạo sau này, lớp đã tạo không bị đổi.</p>'}
+      <div class="cform"><div><label>Mã khoá học (cấp 1)</label><input id="ce-name" placeholder="VD: LPFC-F" value="${isNew ? '' : esc(t.name)}"></div>
         <div><label>Mô tả</label><input id="ce-desc" value="${isNew ? '' : esc(t.description || '')}"></div></div>
       <div class="tbl-wrap"><table class="ctab ced"><thead><tr><th>STT</th><th>Cấp 1</th><th>Cấp 2</th><th>Cấp 3</th><th>Ngày</th><th>Ca</th><th>Nội dung</th><th>Tính vắng</th><th></th></tr></thead><tbody id="ce-body"></tbody></table></div>
       <div class="row" style="margin-top:8px"><button type="button" class="btn sm ghost" id="ce-add">+ Thêm buổi</button><button type="button" class="btn sm ghost" id="ce-add5">+ Thêm 5 buổi</button></div>
       <div class="cset" id="ce-set"></div>
       <div class="row" style="margin-top:12px"><button type="button" class="btn pink" id="ce-save">Lưu khoá học</button>${isNew ? '' : '<button type="button" class="btn ghost" id="ce-cancel">Hủy</button>'}</div>`;
-    const name = () => $('#ce-name', box).value.trim().toUpperCase();
+    const name = () => $('#ce-name', box).value.trim();
     const drawRows = () => {
       $('#ce-body', box).innerHTML = rows.map((r, i) => `<tr data-i="${i}"><td class="n">${i + 1}</td><td class="cd"><span class="ce-n">${esc(name() || '—')}</span></td>
         <td><input data-f="c2" value="${esc(r.c2)}" style="width:72px"></td><td><input data-f="c3" value="${esc(r.c3)}" style="width:84px" placeholder="—"></td>
         <td><input data-f="day" type="number" min="1" value="${r.day}" style="width:60px"></td>
         <td><select data-f="shift"><option value="sang"${r.shift === 'sang' ? ' selected' : ''}>Sáng</option><option value="chieu"${r.shift === 'chieu' ? ' selected' : ''}>Chiều</option><option value="toi"${r.shift === 'toi' ? ' selected' : ''}>Tối</option></select></td>
         <td><input data-f="content" value="${esc(r.content)}"></td><td class="n"><input type="checkbox" data-f="counts"${r.counts ? ' checked' : ''} style="width:auto;min-height:0"></td>
-        <td>${r.id ? '' : '<button type="button" class="btn sm ghost" data-rm>✕</button>'}</td></tr>`).join('');
+        <td><button type="button" class="btn sm ghost" data-rm title="Xóa dòng">✕</button></td></tr>`).join('');
       drawSet();
     };
     const drawSet = () => {
@@ -2383,7 +2383,7 @@
       rows[+tr.dataset.i][el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
       if (el.dataset.f === 'c2') drawSet();
     });
-    tb.addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; rows.splice(+b.closest('tr').dataset.i, 1); drawRows(); });
+    tb.addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; const gone = rows.splice(+b.closest('tr').dataset.i, 1)[0]; if (gone && gone.id) removed.push(gone.id); drawRows(); });
     const addRow = () => {
       const p = rows[rows.length - 1] || { c2: 'M1', c3: '', day: 1, shift: 'chieu', counts: true };
       rows.push({ c2: p.c2, c3: '', day: p.shift === 'sang' ? p.day : (Number(p.day) || 0) + 1, shift: p.shift === 'sang' ? 'chieu' : 'sang', counts: true, content: '' });
@@ -2402,7 +2402,11 @@
       });
       let course = t;
       if (isNew) course = await q(db.from('class_types').insert({ name: nm, description: $('#ce-desc', box).value.trim() || null }).select().single());
-      else await q(db.from('class_types').update({ description: $('#ce-desc', box).value.trim() || null }).eq('id', t.id));
+      else {
+        if (removed.length && !guardDelete(`Xóa ${removed.length} buổi khỏi khoá học này? (Lớp đã tạo không bị ảnh hưởng)`, false)) return;
+        await q(db.from('class_types').update({ name: nm, description: $('#ce-desc', box).value.trim() || null }).eq('id', t.id));
+        if (removed.length) await q(db.from('class_type_sessions').delete().in('id', removed));
+      }
       const cur = await q(db.from('course_nodes').select('*').eq('class_type_id', course.id));
       const find2 = (c) => cur.find((n) => !n.parent_id && n.code.toUpperCase() === c.trim().toUpperCase());
       const keys2 = []; rows.forEach((r) => { if (!keys2.some((k) => k.toUpperCase() === r.c2.trim().toUpperCase())) keys2.push(r.c2.trim()); });
