@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.12.01-80';
+  const APP_VERSION = '2026.12.01-81';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -1222,7 +1222,7 @@
             <div class="small muted">Chọn trợ giảng của lớp rồi chọn buổi nào có trợ giảng ở danh sách buổi học bên dưới.</div>`
             : `<div>${classTA ? esc(taName(classTA)) : '<span class="muted">Chưa có trợ giảng</span>'}</div>`}</div>
         <div class="btnrow"><button class="btn ghost" id="exp">Xuất Excel</button>
-          ${canEnd && !ended ? '<button class="btn ghost" id="endcls">Kết thúc lớp</button>' : ''}
+          ${canEnd && !ended ? '<button class="btn ghost" id="chtype">Đổi mã khoá học</button><button class="btn ghost" id="endcls">Kết thúc lớp</button>' : ''}
           <button class="btn danger" id="del">Xóa lớp</button></div>
       </div>
       ${over.length || full.length ? `<div class="card warnbox ${over.length ? 'w-over' : 'w-full'}">
@@ -1286,6 +1286,27 @@
           await q(db.rpc('add_class_session', { p_class: id, p_content: content, p_date: $('#asd', m).value || null, p_shift: $('#ass', m).value || null, p_counts: $('#asa', m).checked }));
           close(); toast('Đã thêm buổi', 'ok'); render();
         });
+      });
+    };
+    if ($('#chtype', el)) $('#chtype', el).onclick = async () => {
+      const types = await q(db.from('class_types').select('id, name').order('name'));
+      modal(`<h3>Đổi mã khoá học của lớp</h3>
+        <p class="small muted">Lớp <b>${esc(cls.name)}</b> đang dùng mã <b>${esc(cls.class_types?.name || '—')}</b>.</p>
+        <label>Mã khoá học đúng</label>
+        <select id="ctsel">${types.map((t) => `<option value="${t.id}"${t.id === cls.class_type_id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+        <div class="small muted" style="margin-top:8px">Danh sách buổi học sẽ được tạo lại theo mã mới (ngày tính từ ngày bắt đầu lớp, giữ giảng viên và trợ giảng theo thứ tự buổi). Học viên giữ nguyên, được xếp vào tất cả module. Chỉ đổi được khi lớp chưa mở QR và chưa có điểm danh. Buổi thêm tay sẽ bị xóa.</div>
+        <div class="row" style="margin-top:12px"><button class="btn pink" id="ctok">Đổi mã</button><button class="btn ghost" id="ctcx">Hủy</button></div>`, (m, close) => {
+        $('#ctcx', m).onclick = close;
+        $('#ctok', m).onclick = () => {
+          const to = $('#ctsel', m).value;
+          if (to === cls.class_type_id) { toast('Mã này đang dùng rồi', 'err'); return; }
+          if (!confirm('Đổi mã khoá học? Danh sách buổi học của lớp sẽ được tạo lại.')) return;
+          busy($('#ctok', m), async () => {
+            const { error } = await db.rpc('change_class_type', { p_class: id, p_type: to });
+            if (error) { const msg = String(error.message || ''); toast(msg.includes('HAS_ATTENDANCE') ? 'Lớp đã mở QR hoặc có điểm danh nên không đổi mã được' : msg.includes('CLASS_ENDED') ? 'Lớp đã kết thúc' : errMsg(error), 'err'); return; }
+            close(); toast('Đã đổi mã khoá học', 'ok'); render();
+          });
+        };
       });
     };
     $$('[data-goto]', el).forEach((a) => { a.onclick = (e) => { e.preventDefault(); const k = a.dataset.goto; const row = $$('.trow', el).find((d) => d.textContent.includes(k)); if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1800); } }; });

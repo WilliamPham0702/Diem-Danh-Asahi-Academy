@@ -1307,3 +1307,7 @@ create unique index if not exists allowed_staff_code_uq on public.allowed_staff 
 
 -- v78: giảng viên thêm buổi vào lớp đã tạo: add_class_session(p_class,p_content,p_date,p_shift,p_counts)
 -- (định nghĩa đầy đủ: migration v78_add_class_session)
+
+-- v81: đổi mã khoá học của lớp đã tạo (admin hoặc người tạo lớp): change_class_type(p_class,p_type)
+-- tạo lại class_sessions theo mã mới; chặn khi đã mở QR/có điểm danh (HAS_ATTENDANCE); node_ids học viên đặt về null
+-- (định nghĩa đầy đủ: migration v81_change_class_type)
