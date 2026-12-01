@@ -1298,3 +1298,9 @@ create unique index if not exists allowed_staff_code_uq on public.allowed_staff 
 -- admin_update_staff(p_email, p_name, p_role, p_code): admin sửa họ tên/quyền/mã nhân viên (kiểm tra trùng mã, không tự hạ quyền)
 -- check_in: điều kiện chỉ còn "profiles.student_code is not null" (không còn bắt role = student); my_absences tương tự
 -- (định nghĩa đầy đủ xem các hàm đang chạy trên DB, migration staff_codes_v66)
+
+-- v77: nhân sự do admin tạo (không còn tự đăng ký)
+-- handle_new_user: nhánh nhân sự chỉ chạy khi app.staff_create='1' (đặt bởi admin_create_staff), ngược lại STAFF_SIGNUP_DISABLED
+-- admin_create_staff(p_email,p_name,p_role,p_code,p_password): admin tạo auth.users + identities + profile (mật khẩu >= 8 ký tự)
+-- admin_set_staff_password(p_email,p_password): admin đặt lại mật khẩu cho Admin/Giảng viên
+-- (định nghĩa đầy đủ: migration v77_admin_create_staff)

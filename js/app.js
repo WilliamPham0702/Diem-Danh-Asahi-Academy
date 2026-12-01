@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.11.30-76';
+  const APP_VERSION = '2026.12.01-77';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -313,14 +313,13 @@
             <div class="form-msg" id="msg"></div>
           </form>
           ${login
-            ? '<p class="small" style="margin:12px 0 0"><a href="#" id="forgot">Quên mật khẩu?</a> &nbsp;·&nbsp; <a href="#" id="signup">Đăng ký tài khoản?</a></p>'
+            ? '<p class="small" style="margin:12px 0 0"><a href="#" id="forgot">Quên mật khẩu?</a></p>'
             : '<p class="small" style="margin:12px 0 0"><a href="#" id="back">← Quay lại đăng nhập</a></p>'}
           ${login ? quoteHtml() : ''}
         </div>
       </div>`;
     if (login) {
       $('#forgot').onclick = (e) => { e.preventDefault(); viewForgot(); };
-      $('#signup').onclick = (e) => { e.preventDefault(); viewAuth('signup'); };
     } else {
       $('#back').onclick = (e) => { e.preventDefault(); viewAuth('login'); };
     }
@@ -1899,22 +1898,6 @@
       $$('[data-reset]', el).forEach((b) => { b.onclick = () => busy(b, async () => {
         await q(db.rpc('reset_device', { p_student_code: b.dataset.reset })); toast('Đã đặt lại thiết bị', 'ok'); render(); }); });
       $$('[data-resetpw]', el).forEach((b) => { b.onclick = () => resetPassword(b, b.dataset.resetpw); });
-      $$('[data-editstaff]', el).forEach((b) => { b.onclick = () => {
-      const a = allowed.find((x) => x.email === b.dataset.editstaff); if (!a) return;
-      const isMe = me.email && a.email.toLowerCase() === me.email.toLowerCase();
-      modal(`<h3>Sửa thông tin nhân sự</h3><p class="small muted" style="word-break:break-all">${esc(a.email)}</p>
-        <label>Họ tên</label><input id="en" value="${esc(a.full_name)}">
-        <label>Quyền</label><select id="er" ${isMe ? 'disabled' : ''}><option value="teacher"${a.role === 'teacher' ? ' selected' : ''}>Giảng viên</option><option value="admin"${a.role === 'admin' ? ' selected' : ''}>Admin</option></select>
-        <label>Mã nhân viên</label><input id="ec" value="${esc(a.staff_code || '')}" autocomplete="off">
-        <div class="small muted">Có mã nhân viên thì người này được add vào lớp như học viên và quét QR điểm danh bằng chính tài khoản đang đăng nhập (sẽ có thêm các tab Lớp tôi học, Điểm danh, Lịch sử).</div>
-        <div class="row" style="margin-top:12px"><button class="btn pink" id="eok">Lưu</button><button class="btn ghost" id="ecx">Hủy</button></div>`, (m, close) => {
-        $('#ecx', m).onclick = close;
-        $('#eok', m).onclick = () => busy($('#eok', m), async () => {
-          const { error } = await db.rpc('admin_update_staff', { p_email: a.email, p_name: $('#en', m).value.trim(), p_role: $('#er', m).value, p_code: $('#ec', m).value.trim() });
-          if (error) { toast({ CODE_TAKEN: 'Mã nhân viên này đã gán cho người khác', CODE_IS_STUDENT: 'Mã này đang là tài khoản học viên', NAME_REQUIRED: 'Cần nhập họ tên', CANNOT_DEMOTE_SELF: 'Không tự hạ quyền của mình được' }[String(error.message || '').replace(/^.*?(CODE_TAKEN|CODE_IS_STUDENT|NAME_REQUIRED|CANNOT_DEMOTE_SELF).*$/s, '$1')] || errMsg(error), 'err'); return; }
-          close(); toast('Đã lưu', 'ok'); if (isMe) location.reload(); else render();
-        });
-      }); }; });
     $$('[data-deluser]', el).forEach((b) => { b.onclick = () => {
         if (!guardDelete('Xóa tài khoản đăng nhập của học viên này? (Thông tin trong danh sách vẫn giữ)', false)) return;
         busy(b, async () => { await q(db.rpc('admin_delete_user', { p_user: b.dataset.deluser })); toast('Đã xóa tài khoản', 'ok'); render(); }); }; });
@@ -2416,12 +2399,13 @@
   // ================================================================ ADMIN: nhân sự
   async function viewStaff(el) {
     el.innerHTML = `<div class="card"><h2>Admin & Giảng viên</h2>
-      <details class="more"><summary>Cách mời người mới</summary><p class="muted small">Thêm email vào danh sách rồi gửi <b>mã mời</b> cho người đó. Họ bấm "Đăng ký tài khoản?" ở màn hình đăng nhập, nhập email + mã mời để tạo tài khoản.</p></details>
+      <details class="more"><summary>Cách tạo tài khoản mới</summary><p class="muted small">Admin tự tạo tài khoản ở form bên dưới, đặt mật khẩu (từ 8 ký tự) rồi gửi email + mật khẩu cho người đó. Web không còn cho tự đăng ký. Quên mật khẩu: bấm "Đặt mật khẩu" ở dòng của họ.</p></details>
       <form id="sf" class="cform"><div class="f-full"><label>Email</label><input id="se" type="email" required></div>
         <div><label>Họ tên</label><input id="sn" required></div>
         <div><label>Quyền</label><select id="sr"><option value="teacher">Giảng viên</option><option value="admin">Admin</option></select></div>
         <div class="f-full"><label>Mã nhân viên <span class="muted small">(nhập để họ đi học và điểm danh như học viên, có thể để trống)</span></label><input id="sc" autocomplete="off"></div>
-        <div class="f-full"><button class="btn pink">Thêm vào danh sách</button></div></form></div>
+        <div class="f-full"><label>Mật khẩu <span class="muted small">(từ 8 ký tự, bạn gửi cho họ)</span></label><input id="sp" type="text" required minlength="8" autocomplete="off"></div>
+        <div class="f-full"><button class="btn pink">Tạo tài khoản</button></div></form></div>
       <div class="card"><div id="t">Đang tải...</div></div><div id="tamgr"></div>`;
     viewTAs($('#tamgr')).catch((e) => toast(errMsg(e), 'bad'));
     const allowed = await q(db.from('allowed_staff').select('*').order('email'));
@@ -2429,18 +2413,52 @@
     const pmap = {}; profs.forEach((p) => { pmap[p.email.toLowerCase()] = p; });
     $('#t').innerHTML = `<div class="plist" style="margin-top:0">${allowed.map((a) => { const p = pmap[a.email.toLowerCase()]; return `<div class="pi"><div class="pi-main"><b>${esc(a.full_name)}</b> <span class="badge">${ROLE_LABEL[a.role]}</span>
         <div class="small muted" style="word-break:break-all">${esc(a.email)}</div>
-        <div class="pi-st">Mã NV: ${a.staff_code ? '<b>' + esc(a.staff_code) + '</b>' : '<span class="muted">chưa có</span>'} · Mã mời: <code>${esc(a.invite_code)}</code> ${p ? '<span class="badge ok">Đã đăng ký</span>' : '<span class="badge gray">Chưa đăng ký</span>'}</div></div>
-        <div class="pi-act"><button class="btn sm ghost" data-editstaff="${esc(a.email)}">Sửa</button>${p && p.id !== me.id ? `<button class="btn sm danger" data-deluser="${p.id}">Xóa tài khoản</button>` : ''}
+        <div class="pi-st">Mã NV: ${a.staff_code ? '<b>' + esc(a.staff_code) + '</b>' : '<span class="muted">chưa có</span>'} · ${p ? '<span class="badge ok">Đã có tài khoản</span>' : '<span class="badge gray">Chưa có tài khoản</span>'}</div></div>
+        <div class="pi-act"><button class="btn sm ghost" data-editstaff="${esc(a.email)}">Sửa</button><button class="btn sm pink" data-setpw="${esc(a.email)}">${p ? 'Đặt mật khẩu' : 'Tạo tài khoản'}</button>${p && p.id !== me.id ? `<button class="btn sm danger" data-deluser="${p.id}">Xóa tài khoản</button>` : ''}
           ${p ? '' : `<button class="btn sm danger" data-delmail="${esc(a.email)}">Xóa</button>`}</div></div>`; }).join('')}</div>`;
     $('#sf').onsubmit = (e) => {
       e.preventDefault();
       busy($('#sf button'), async () => {
         const sc = $('#sc').value.trim(); const email = $('#se').value.trim().toLowerCase();
-        await q(db.from('allowed_staff').insert({ email, full_name: $('#sn').value.trim(), role: $('#sr').value }));
-        if (sc) await q(db.rpc('admin_update_staff', { p_email: email, p_name: $('#sn').value.trim(), p_role: $('#sr').value, p_code: sc }));
-        toast('Đã thêm', 'ok'); render();
+        await q(db.rpc('admin_create_staff', { p_email: email, p_name: $('#sn').value.trim(), p_role: $('#sr').value, p_code: sc, p_password: $('#sp').value }));
+        toast('Đã tạo tài khoản. Hãy gửi email + mật khẩu cho người đó', 'ok'); render();
       });
     };
+    const STAFF_ERR = { CODE_TAKEN: 'Mã nhân viên này đã gán cho người khác', CODE_IS_STUDENT: 'Mã này đang là tài khoản học viên', NAME_REQUIRED: 'Cần nhập họ tên', CANNOT_DEMOTE_SELF: 'Không tự hạ quyền của mình được', PASSWORD_SHORT: 'Mật khẩu cần từ 8 ký tự', ACCOUNT_EXISTS: 'Email này đã có tài khoản', EMAIL_INVALID: 'Email không hợp lệ', NO_ACCOUNT: 'Người này chưa có tài khoản' };
+    const staffErr = (error) => { const m = String(error.message || ''); const k = Object.keys(STAFF_ERR).find((x) => m.includes(x)); return k ? STAFF_ERR[k] : errMsg(error); };
+    $$('[data-editstaff]', el).forEach((b) => { b.onclick = () => {
+      const a = allowed.find((x) => x.email === b.dataset.editstaff); if (!a) return;
+      const isMe = me.email && a.email.toLowerCase() === me.email.toLowerCase();
+      modal(`<h3>Sửa thông tin nhân sự</h3><p class="small muted" style="word-break:break-all">${esc(a.email)}</p>
+        <label>Họ tên</label><input id="en" value="${esc(a.full_name)}">
+        <label>Quyền</label><select id="er" ${isMe ? 'disabled' : ''}><option value="teacher"${a.role === 'teacher' ? ' selected' : ''}>Giảng viên</option><option value="admin"${a.role === 'admin' ? ' selected' : ''}>Admin</option></select>
+        <label>Mã nhân viên</label><input id="ec" value="${esc(a.staff_code || '')}" autocomplete="off">
+        <div class="small muted">Có mã nhân viên thì người này được add vào lớp như học viên và quét QR điểm danh bằng chính tài khoản đang đăng nhập.</div>
+        <div class="row" style="margin-top:12px"><button class="btn pink" id="eok">Lưu</button><button class="btn ghost" id="ecx">Hủy</button></div>`, (m, close) => {
+        $('#ecx', m).onclick = close;
+        $('#eok', m).onclick = () => busy($('#eok', m), async () => {
+          const { error } = await db.rpc('admin_update_staff', { p_email: a.email, p_name: $('#en', m).value.trim(), p_role: isMe ? a.role : $('#er', m).value, p_code: $('#ec', m).value.trim() });
+          if (error) { toast(staffErr(error), 'err'); return; }
+          close(); toast('Đã lưu', 'ok'); if (isMe) location.reload(); else render();
+        });
+      }); }; });
+    $$('[data-setpw]', el).forEach((b) => { b.onclick = () => {
+      const a = allowed.find((x) => x.email === b.dataset.setpw); if (!a) return;
+      const has = !!pmap[a.email.toLowerCase()];
+      modal(`<h3>${has ? 'Đặt mật khẩu mới' : 'Tạo tài khoản'}</h3><p class="small muted" style="word-break:break-all">${esc(a.full_name)} · ${esc(a.email)}</p>
+        <label>Mật khẩu <span class="muted small">(từ 8 ký tự)</span></label><input id="np" type="text" minlength="8" autocomplete="off">
+        <div class="small muted">${has ? 'Mật khẩu cũ sẽ không dùng được nữa.' : 'Sau khi tạo, gửi email + mật khẩu cho người này.'}</div>
+        <div class="row" style="margin-top:12px"><button class="btn pink" id="pok">Lưu</button><button class="btn ghost" id="pcx">Hủy</button></div>`, (m, close) => {
+        $('#pcx', m).onclick = close;
+        $('#pok', m).onclick = () => busy($('#pok', m), async () => {
+          const pw = $('#np', m).value;
+          if (pw.length < 8) { toast('Mật khẩu cần từ 8 ký tự', 'err'); return; }
+          const { error } = has ? await db.rpc('admin_set_staff_password', { p_email: a.email, p_password: pw })
+            : await db.rpc('admin_create_staff', { p_email: a.email, p_name: a.full_name, p_role: a.role, p_code: a.staff_code || '', p_password: pw });
+          if (error) { toast(staffErr(error), 'err'); return; }
+          close(); toast('Đã lưu mật khẩu. Hãy gửi cho người đó', 'ok'); render();
+        });
+      }); }; });
     $$('[data-deluser]', el).forEach((b) => { b.onclick = () => {
       if (!guardDelete('Xóa tài khoản này? Các lớp họ đã tạo vẫn giữ lại nhưng không còn người phụ trách.', true)) return;
       busy(b, async () => { await q(db.rpc('admin_delete_user', { p_user: b.dataset.deluser })); toast('Đã xóa tài khoản', 'ok'); render(); }); }; });
