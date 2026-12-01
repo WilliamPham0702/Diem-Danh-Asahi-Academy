@@ -282,7 +282,7 @@
       <h1>${h[1]}</h1>
       <p>${h[2]} · Xin chào, <b>${esc(first)}</b></p></div></section>`;
   }
-  const APP_VERSION = '2026.12.01-79';
+  const APP_VERSION = '2026.12.01-80';
   function footerHtml() {
     return `<footer class="foot"><div class="foot-in">${logoHtml(28)}
       <p>Asahi Academy · Training Delivery</p>
@@ -2322,7 +2322,7 @@
         const c3code = par ? t.name + '-' + par.code + '-' + n.code : '—';
         return `<tr><td class="n">${i + 1}</td><td class="cd">${esc(t.name)}</td><td class="cd">${esc(c2code)}</td><td class="cd">${esc(c3code)}</td><td class="n">Buổi ${x.session_no}</td><td class="ct">${esc(x.content)}</td></tr>`; }).join('');
       return `<div style="border-top:1px solid var(--line);padding:10px 0">
-        <div class="row between"><b>${esc(t.name)}</b> <span><span class="badge">${ss.length} buổi</span> <button class="btn sm ghost" data-edit="${t.id}">Sửa</button> <button class="btn sm danger" data-del="${t.id}">Xóa</button></span></div>
+        <div class="row between"><b>${esc(t.name)}</b> <span><span class="badge">${ss.length} buổi</span> <button class="btn sm ghost" data-edit="${t.id}">Sửa</button> <button class="btn sm ghost" data-copy="${t.id}">Nhân bản</button> <button class="btn sm danger" data-del="${t.id}">Xóa</button></span></div>
         <div class="muted small">${esc(t.description || '')}</div>
         <div class="tbl-wrap"><table class="ctab"><tr><th>STT</th><th>Cấp 1</th><th>Cấp 2</th><th>Cấp 3</th><th>Buổi</th><th>Nội dung</th></tr>${rows}</table></div>
         <div class="cset"><b class="small">Cài đặt chung: số buổi được vắng</b>
@@ -2335,15 +2335,26 @@
       busy(b, async () => { await q(db.from('class_types').delete().eq('id', b.dataset.del)); render(); }); }; });
     const openEditor = (t) => { courseEditor($('#newbox'), t, nodes.filter((n) => t && n.class_type_id === t.id), () => render()); $('#newbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     $$('[data-edit]', el).forEach((b) => { b.onclick = () => openEditor(types.find((x) => x.id === b.dataset.edit)); });
+    $$('[data-copy]', el).forEach((b) => { b.onclick = () => {
+      const t = types.find((x) => x.id === b.dataset.copy);
+      courseEditor($('#newbox'), null, [], () => render(), { t, tn: nodes.filter((n) => n.class_type_id === t.id) });
+      $('#ce-name').focus(); $('#newbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     courseEditor($('#newbox'), null, [], () => render());
   }
 
   // Bảng soạn khoá học: tạo mới hoặc sửa/thêm buổi (khoá đã có: chỉ thêm buổi, không xoá buổi; chỉ áp dụng cho lớp tạo sau)
-  function courseEditor(box, t, tn, done) {
+  function courseEditor(box, t, tn, done, src) {
     const isNew = !t;
     const byId = (id) => tn.find((n) => n.id === id);
     let rows; const mx = {}; const removed = [];
-    if (isNew) rows = [{ c2: 'M1', c3: '', day: 1, shift: 'sang', counts: true, content: '' }, { c2: 'M1', c3: '', day: 1, shift: 'chieu', counts: true, content: '' }];
+    if (isNew && src) {
+      const sn = src.tn; const sById = (id) => sn.find((n) => n.id === id);
+      sn.filter((n) => !n.parent_id).forEach((n) => { mx[n.code.toUpperCase()] = n.max_absent; });
+      rows = src.t.class_type_sessions.slice().sort((a, b) => a.session_no - b.session_no).map((x) => {
+        const n = sById(x.node_id); const par = n && n.parent_id ? sById(n.parent_id) : null;
+        return { c2: par ? par.code : (n ? n.code : 'M1'), c3: par ? n.code : '', day: x.day_no || 1, shift: x.shift || 'sang', counts: x.counts_absent !== false, content: x.content };
+      });
+    } else if (isNew) rows = [{ c2: 'M1', c3: '', day: 1, shift: 'sang', counts: true, content: '' }, { c2: 'M1', c3: '', day: 1, shift: 'chieu', counts: true, content: '' }];
     else {
       tn.filter((n) => !n.parent_id).forEach((n) => { mx[n.code.toUpperCase()] = n.max_absent; });
       rows = t.class_type_sessions.slice().sort((a, b) => a.session_no - b.session_no).map((x) => {
@@ -2351,14 +2362,15 @@
         return { id: x.id, session_no: x.session_no, c2: par ? par.code : (n ? n.code : 'M1'), c3: par ? n.code : '', day: x.day_no || '', shift: x.shift || 'sang', counts: x.counts_absent !== false, content: x.content };
       });
     }
-    box.innerHTML = `<h3>${isNew ? 'Tạo khoá học mới' : 'Sửa khoá ' + esc(t.name)}</h3>
+    box.innerHTML = `<h3>${src ? 'Nhân bản khoá ' + esc(src.t.name) : isNew ? 'Tạo khoá học mới' : 'Sửa khoá ' + esc(t.name)}</h3>
+      ${src ? '<p class="small muted">Đã chép toàn bộ buổi và số buổi được vắng. Hãy nhập mã khoá mới (bắt buộc khác mã cũ) rồi bấm Lưu khoá học.</p>' : ''}
       ${isNew ? '' : '<p class="small muted">Sửa được mã, mô tả, từng buổi, thêm hoặc xóa buổi. Chỉ áp dụng cho lớp tạo sau này, lớp đã tạo không bị đổi.</p>'}
       <div class="cform"><div><label>Mã khoá học (cấp 1)</label><input id="ce-name" placeholder="VD: LPFC-F" value="${isNew ? '' : esc(t.name)}"></div>
-        <div><label>Mô tả</label><input id="ce-desc" value="${isNew ? '' : esc(t.description || '')}"></div></div>
+        <div><label>Mô tả</label><input id="ce-desc" value="${src ? esc(src.t.description || '') : isNew ? '' : esc(t.description || '')}"></div></div>
       <div class="tbl-wrap"><table class="ctab ced"><thead><tr><th>STT</th><th>Cấp 1</th><th>Cấp 2</th><th>Cấp 3</th><th>Ngày</th><th>Ca</th><th>Nội dung</th><th>Tính vắng</th><th></th></tr></thead><tbody id="ce-body"></tbody></table></div>
       <div class="row" style="margin-top:8px"><button type="button" class="btn sm ghost" id="ce-add">+ Thêm buổi</button><button type="button" class="btn sm ghost" id="ce-add5">+ Thêm 5 buổi</button></div>
       <div class="cset" id="ce-set"></div>
-      <div class="row" style="margin-top:12px"><button type="button" class="btn pink" id="ce-save">Lưu khoá học</button>${isNew ? '' : '<button type="button" class="btn ghost" id="ce-cancel">Hủy</button>'}</div>`;
+      <div class="row" style="margin-top:12px"><button type="button" class="btn pink" id="ce-save">Lưu khoá học</button>${isNew && !src ? '' : '<button type="button" class="btn ghost" id="ce-cancel">Hủy</button>'}</div>`;
     const name = () => $('#ce-name', box).value.trim();
     const drawRows = () => {
       $('#ce-body', box).innerHTML = rows.map((r, i) => `<tr data-i="${i}"><td class="n">${i + 1}</td><td class="cd"><span class="ce-n">${esc(name() || '—')}</span></td>
